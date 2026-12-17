@@ -10,6 +10,7 @@ const createDropdownItem = (
   updateData,
   selectedItem,
   className,
+  formatLabel,
 ) => {
   return (
     <Dropdown.Item
@@ -23,7 +24,7 @@ const createDropdownItem = (
         className={`me-1 ${selectedItem === item ? '' : 'hide'}`}
         title={selectedItem === item ? 'Selected' : ''}
       />
-      {item}
+      {formatLabel ? formatLabel(item) : item}
     </Dropdown.Item>
   );
 };
@@ -35,6 +36,8 @@ const DropdownMenuItems = ({
   pinned = [],
   namespace = '',
   otherPinned = [],
+  // display-only: the unformatted item is still what updateData receives
+  formatLabel = null,
 }) => (
   <>
     {/* Items pinned to top of dropdown */}
@@ -47,13 +50,21 @@ const DropdownMenuItems = ({
             updateData,
             selectedItem,
             'top-pinned',
+            formatLabel,
           ),
         )}
         <Dropdown.Divider />
       </React.Fragment>
     )}
     {options.map((item) =>
-      createDropdownItem(item, namespace, updateData, selectedItem),
+      createDropdownItem(
+        item,
+        namespace,
+        updateData,
+        selectedItem,
+        undefined,
+        formatLabel,
+      ),
     )}
     {/* Items pinned to bottom of dropdown */}
     {otherPinned.length > 0 && (
@@ -66,6 +77,7 @@ const DropdownMenuItems = ({
             updateData,
             selectedItem,
             'bottom-pinned',
+            formatLabel,
           ),
         )}
       </React.Fragment>
@@ -81,6 +93,7 @@ DropdownMenuItems.propTypes = {
   namespace: PropTypes.string,
   // optional pinned Items, ideally to be positioned at the bottom of the drop down
   otherPinned: PropTypes.arrayOf(PropTypes.string),
+  formatLabel: PropTypes.func,
 };
 
 export default DropdownMenuItems;

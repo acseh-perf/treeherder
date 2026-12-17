@@ -459,8 +459,27 @@ test('Alert is ready, countdown shows Ready for acknowledge', async () => {
   fireEvent.mouseOver(dueDateIcon);
 
   const dueDateStatus = await waitFor(() => getByTestId('due-date-status'));
-  const dueDateStatusText = dueDateStatus.querySelector('h5').innerHTML;
-  expect(dueDateStatusText).toBe('Ready for acknowledge');
+  expect(dueDateStatus).toHaveTextContent('Ready for acknowledge');
+});
+
+test('Due date and time left are shown under the clock without hovering', async () => {
+  const alert = { ...testAlertSummaries[0] };
+  alert.first_triaged = null;
+  alert.bug_number = null;
+  alert.created = '2022-02-07T11:41:31.419156';
+  alert.triage_due_date = '2022-02-09T11:41:31.419156';
+  Date.now = jest.fn(() => Date.parse('2022-02-07T11:41:31.419156'));
+
+  const { getByTestId } = testStatusDropdown([], alert);
+  const icon = getByTestId('triage-clock-icon');
+  const status = getByTestId('due-date-status');
+
+  // no tooltip: the text sits right under the icon in the same container
+  expect(icon.closest('.due-date-container')).toBe(
+    status.closest('.due-date-container'),
+  );
+  expect(status).toHaveTextContent('Triage Due: 9 Feb, 11:41');
+  expect(status).toHaveTextContent('Time left: 2 days left');
 });
 
 test('Triage to countdown shows nothing when the website is accessed during the weekend', async () => {

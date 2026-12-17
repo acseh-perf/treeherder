@@ -4,6 +4,7 @@ import { faAngleDown, faAngleUp } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 
 import AlertTableRow from './AlertTableRow';
+import { visibleAlertColumnCount } from './alertTableColumns';
 
 export default class CollapsableRows extends React.Component {
   topRows = 20;
@@ -24,8 +25,15 @@ export default class CollapsableRows extends React.Component {
   };
 
   render() {
-    const { filteredAndSortedAlerts } = this.props;
+    const { filteredAndSortedAlerts, alertSummary, hiddenColumns = [] } =
+      this.props;
     const { isOpen } = this.state;
+    // span the toggle row across however many columns are visible
+    const columnCount = visibleAlertColumnCount(
+      hiddenColumns,
+      alertSummary.framework,
+    );
+    const labelColSpan = Math.min(5, columnCount - 1);
 
     const startRows = filteredAndSortedAlerts.slice(0, this.topRows);
     const middleRows = filteredAndSortedAlerts.slice(
@@ -48,13 +56,13 @@ export default class CollapsableRows extends React.Component {
           onClick={() => this.toggleRows()}
           data-testid={isOpen ? 'show-less-alerts' : 'show-more-alerts'}
         >
-          <td className="text-right" colSpan="5" id="moreLessAlerts-{alert.id}">
+          <td className="text-right" colSpan={labelColSpan} id="moreLessAlerts-{alert.id}">
             <span className="cursor-pointer">
               <FontAwesomeIcon icon={isOpen ? faAngleUp : faAngleDown} />{' '}
               {isOpen ? 'Show less alerts' : 'Show more alerts'}
             </span>
           </td>
-          <td colSpan="3" aria-labelledby="moreLessAlerts-{alert.id}" />
+          <td colSpan={columnCount - labelColSpan} aria-labelledby="moreLessAlerts-{alert.id}" />
         </tr>
         {isOpen && (
           <React.Fragment>
@@ -81,4 +89,5 @@ CollapsableRows.propTypes = {
   updateSelectedAlerts: PropTypes.func.isRequired,
   selectedAlerts: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   updateViewState: PropTypes.func.isRequired,
+  hiddenColumns: PropTypes.arrayOf(PropTypes.string),
 };

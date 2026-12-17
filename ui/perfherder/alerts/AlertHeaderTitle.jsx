@@ -1,9 +1,14 @@
 import React from 'react';
 import PropTypes from 'prop-types';
-import { faExternalLinkAlt } from '@fortawesome/free-solid-svg-icons';
+import upperFirst from 'lodash/upperFirst';
+import {
+  faChevronDown,
+  faChevronUp,
+  faExternalLinkAlt,
+} from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { Link } from 'react-router';
-import { Row, Col, Badge } from 'react-bootstrap';
+import { Row, Col, Badge, Button } from 'react-bootstrap';
 
 import Clipboard from '../../shared/Clipboard';
 import { getFrameworkName, getTitle } from '../perf-helpers/helpers';
@@ -17,11 +22,19 @@ const changeTypeBadges = {
 export default class AlertHeaderTitle extends React.Component {
   constructor(props) {
     super(props);
-    this.state = {};
+    // long summaries list every test name, so only "Alert #id - repo" is
+    // shown until the user expands it
+    this.state = { expanded: false };
   }
+
+  toggleExpanded = () => {
+    this.setState((prevState) => ({ expanded: !prevState.expanded }));
+  };
 
   render() {
     const { alertSummary, frameworks } = this.props;
+    const { expanded } = this.state;
+    const fullTitle = getTitle(alertSummary);
 
     const { severity, change_type: changeType } = alertSummary;
     const showSeverity = severeAlertSeverities.includes(severity);
@@ -38,9 +51,12 @@ export default class AlertHeaderTitle extends React.Component {
             data-testid={`alert summary ${alertSummary.id.toString()} title`}
           >
             <h6 className="font-weight-bold d-flex align-items-start gap-2">
-              <span>
-                Alert #{alertSummary.id} - {alertSummary.repository} -{' '}
-                {getTitle(alertSummary)}{' '}
+              <span
+                title={expanded ? undefined : fullTitle}
+                data-testid={`alert summary ${alertSummary.id} title text`}
+              >
+                Alert #{alertSummary.id} - {alertSummary.repository}
+                {expanded ? ` - ${fullTitle}` : ''}{' '}
                 <FontAwesomeIcon
                   icon={faExternalLinkAlt}
                   className="icon-superscript"
@@ -57,7 +73,7 @@ export default class AlertHeaderTitle extends React.Component {
               </Badge>
               {showSeverity ? (
                 <Badge bg="danger" className="flex-shrink-0 me-2">
-                  {severity}
+                  {upperFirst(severity)}
                 </Badge>
               ) : null}
               {changeTypeBadge ? (
@@ -66,11 +82,23 @@ export default class AlertHeaderTitle extends React.Component {
                   text={changeTypeBadge}
                   className={`flex-shrink-0 me-2 border border-${changeTypeBadge}`}
                 >
-                  {changeType}
+                  {upperFirst(changeType)}
                 </Badge>
               ) : null}
             </Col>
           </Link>
+          <Button
+            variant="link"
+            size="sm"
+            className="text-dark p-0 me-1"
+            onClick={this.toggleExpanded}
+            aria-expanded={expanded}
+            aria-label={expanded ? 'Hide full summary title' : 'Show full summary title'}
+            title={expanded ? 'Hide full summary title' : 'Show full summary title'}
+            data-testid={`alert summary ${alertSummary.id} title toggle`}
+          >
+            <FontAwesomeIcon icon={expanded ? faChevronUp : faChevronDown} />
+          </Button>
           <Clipboard
             text={`${alertSummary.id}`}
             description="Alert ID"

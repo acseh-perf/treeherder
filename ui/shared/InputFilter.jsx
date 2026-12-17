@@ -55,6 +55,7 @@ export default class InputFilter extends React.Component {
       disabled = false,
       placeholder = filterText.inputPlaceholder,
       updateOnEnter = false,
+      id = undefined,
     } = this.props;
     const { input } = this.state;
 
@@ -72,7 +73,9 @@ export default class InputFilter extends React.Component {
           placeholder={placeholder}
           value={input}
           disabled={disabled}
-          aria-label="filter text"
+          id={id}
+          // a visible <label htmlFor={id}> takes over when one is given
+          aria-label={id ? undefined : 'filter text'}
         />
       </InputGroup>
     );
@@ -84,4 +87,5 @@ InputFilter.propTypes = {
   disabled: PropTypes.bool,
   placeholder: PropTypes.string,
   updateOnEnter: PropTypes.bool,
+  id: PropTypes.string,
 };

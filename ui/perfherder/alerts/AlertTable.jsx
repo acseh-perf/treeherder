@@ -32,6 +32,11 @@ import DownstreamSummary from './DownstreamSummary';
 import AlertActionPanel from './AlertActionPanel';
 import SelectAlertsDropdown from './SelectAlertsDropdown';
 import CollapsableRows from './CollapsableRows';
+import Assignee from './Assignee';
+import {
+  isColumnVisible,
+  visibleAlertColumnCount,
+} from './alertTableColumns';
 
 const getStarredIds = (alerts) =>
   alerts.filter((alert) => alert.starred).map((alert) => alert.id);
@@ -345,7 +350,9 @@ export default class AlertTable extends React.Component {
       performanceTags,
       lastClickedGraphAlertId,
       setLastClickedGraphAlertId,
+      hiddenColumns = [],
     } = this.props;
+    const showColumn = (key) => isColumnVisible(hiddenColumns, key);
     const {
       alertSummary,
       downstreamIds,
@@ -372,11 +379,8 @@ export default class AlertTable extends React.Component {
             <Form>
               <Container fluid className="bg-lightgray border">
                 <Row className="px-0 max-width-default">
-                  <Col
-                    xs={10}
-                    className="text-left alert-summary-header-element"
-                  >
-                    <Form.Group className="d-inline-flex align-items-top">
+                  <Col className="text-left alert-summary-header-element">
+                    <Form.Group className="d-flex align-items-top w-100">
                       <SelectAlertsDropdown
                         setSelectedAlerts={this.setSelectedAlerts}
                         user={user}
@@ -390,13 +394,28 @@ export default class AlertTable extends React.Component {
                         repoModel={repoModel}
                         issueTrackers={issueTrackers}
                         user={user}
-                        updateAssignee={this.updateAssignee}
                         changeRevision={this.changeRevision}
                         updateViewState={updateViewState}
                       />
                     </Form.Group>
                   </Col>
-                  <Col className="d-flex justify-content-end p-2">
+                  {/* sized to its content so it stays top-right: who owns the
+                      summary, its status and the due date, together */}
+                  <Col
+                    xs="auto"
+                    className="d-flex justify-content-end align-items-start gap-3 p-2"
+                  >
+                    <div
+                      className="alert-header-assignee"
+                      data-testid={`alert summary ${alertSummary.id} assignee`}
+                    >
+                      <span className="alert-header-caption">Assignee:</span>
+                      <Assignee
+                        assigneeUsername={alertSummary.assignee_username}
+                        updateAssignee={this.updateAssignee}
+                        user={user}
+                      />
+                    </div>
                     <StatusDropdown
                       alertSummary={alertSummary}
                       updateState={(state) => this.setState(state)}
@@ -412,28 +431,39 @@ export default class AlertTable extends React.Component {
                 </Row>
               </Container>
 
-              <Table className="compare-table mb-0">
+              <Table className="compare-table alert-table mb-0">
                 <tbody>
                   <tr className="border subtest-header">
-                    <th className="table-width-xs" aria-label="Select alerts">
+                    <th
+                      className="table-width-xs alert-select-column"
+                      aria-label="Select alerts"
+                    >
                       {' '}
                     </th>
-                    <th aria-label="Star alert or open graph"> </th>
-                    <th className="align-middle">
+                    <th
+                      className="alert-star-column"
+                      aria-label="Star alert or open graph"
+                    >
+                      {' '}
+                    </th>
+                    <th className="align-middle alert-test-column">
                       <TableColumnHeader
                         column={tableConfig.Test}
                         data-testid={`${alertSummary.id} ${tableConfig.Test}`}
                         onChangeSort={this.onChangeSort}
                       />
                     </th>
-                    <th className="align-middle">
-                      <TableColumnHeader
-                        column={tableConfig.Platform}
-                        onChangeSort={this.onChangeSort}
-                      />
-                    </th>
-                    {alertSummary.framework === browsertimeId && (
-                      <th className="align-middle text-nowrap">
+                    {showColumn('Platform') && (
+                      <th className="align-middle alert-data-column alert-platform-column">
+                        <TableColumnHeader
+                          column={tableConfig.Platform}
+                          onChangeSort={this.onChangeSort}
+                        />
+                      </th>
+                    )}
+                    {alertSummary.framework === browsertimeId &&
+                      showColumn('DebuggingInformation') && (
+                      <th className="align-middle text-nowrap alert-data-column">
                         <span
                           data-testid={`${alertSummary.id} ${tableConfig.DebuggingInformation.name}`}
                         >
@@ -444,28 +474,36 @@ export default class AlertTable extends React.Component {
                         />
                       </th>
                     )}
-                    <th className="align-middle">
-                      <TableColumnHeader
-                        column={tableConfig.NoiseProfile}
-                        onChangeSort={this.onChangeSort}
-                      />
-                    </th>
-                    <th className="align-middle text-nowrap">
-                      <span>{tableConfig.TagsOptions.name}</span>
-                      <SortButtonDisabled column={tableConfig.TagsOptions} />
-                    </th>
-                    <th className="align-middle">
-                      <TableColumnHeader
-                        column={tableConfig.Magnitude}
-                        onChangeSort={this.onChangeSort}
-                      />
-                    </th>
-                    <th className="align-middle">
-                      <TableColumnHeader
-                        column={tableConfig.Confidence}
-                        onChangeSort={this.onChangeSort}
-                      />
-                    </th>
+                    {showColumn('NoiseProfile') && (
+                      <th className="align-middle alert-data-column">
+                        <TableColumnHeader
+                          column={tableConfig.NoiseProfile}
+                          onChangeSort={this.onChangeSort}
+                        />
+                      </th>
+                    )}
+                    {showColumn('TagsOptions') && (
+                      <th className="align-middle text-nowrap">
+                        <span>{tableConfig.TagsOptions.name}</span>
+                        <SortButtonDisabled column={tableConfig.TagsOptions} />
+                      </th>
+                    )}
+                    {showColumn('Magnitude') && (
+                      <th className="align-middle alert-data-column">
+                        <TableColumnHeader
+                          column={tableConfig.Magnitude}
+                          onChangeSort={this.onChangeSort}
+                        />
+                      </th>
+                    )}
+                    {showColumn('Confidence') && (
+                      <th className="align-middle alert-data-column">
+                        <TableColumnHeader
+                          column={tableConfig.Confidence}
+                          onChangeSort={this.onChangeSort}
+                        />
+                      </th>
+                    )}
                   </tr>
                   {filteredAndSortedAlerts.length <=
                     maximumVisibleAlertSummaryRows &&
@@ -483,6 +521,7 @@ export default class AlertTable extends React.Component {
                         fetchAlertSummaries={fetchAlertSummaries}
                         lastClickedGraphAlertId={lastClickedGraphAlertId}
                         setLastClickedGraphAlertId={setLastClickedGraphAlertId}
+                        hiddenColumns={hiddenColumns}
                       />
                     ))}
                   {filteredAndSortedAlerts.length >
@@ -499,6 +538,7 @@ export default class AlertTable extends React.Component {
                       fetchAlertSummaries={fetchAlertSummaries}
                       lastClickedGraphAlertId={lastClickedGraphAlertId}
                       setLastClickedGraphAlertId={setLastClickedGraphAlertId}
+                      hiddenColumns={hiddenColumns}
                     />
                   )}
                   {downstreamIdsLength > 0 && (
@@ -510,7 +550,10 @@ export default class AlertTable extends React.Component {
                       }`}
                     >
                       <td
-                        colSpan="9"
+                        colSpan={visibleAlertColumnCount(
+                          hiddenColumns,
+                          alertSummary.framework,
+                        )}
                         className="text-left text-muted ps-3 py-4"
                       >
                         <span className="font-weight-bold">
@@ -586,4 +629,5 @@ AlertTable.propTypes = {
   updateAlertSummary: PropTypes.func,
   projects: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   performanceTags: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
+  hiddenColumns: PropTypes.arrayOf(PropTypes.string),
 };

@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import upperFirst from 'lodash/upperFirst';
 
 import FilterControls from '../../shared/FilterControls';
 import {
@@ -12,6 +13,11 @@ import PaginationGroup from '../shared/Pagination';
 import { sortData } from '../perf-helpers/sort';
 
 import AlertTable from './AlertTable';
+import AlertColumnsDropdown from './AlertColumnsDropdown';
+import {
+  loadHiddenAlertColumns,
+  saveHiddenAlertColumns,
+} from './alertTableColumns';
 
 export default class AlertsViewControls extends React.Component {
   constructor(props) {
@@ -24,6 +30,8 @@ export default class AlertsViewControls extends React.Component {
         filters.status,
       ),
       lastClickedGraphAlertId: null,
+      // remembered across visits in localStorage
+      hiddenColumns: loadHiddenAlertColumns(),
     };
   }
 
@@ -87,6 +95,11 @@ export default class AlertsViewControls extends React.Component {
       (item) => item.name === selectedFramework,
     );
     setFiltersState({ framework });
+  };
+
+  setHiddenColumns = (hiddenColumns) => {
+    saveHiddenAlertColumns(hiddenColumns);
+    this.setState({ hiddenColumns });
   };
 
   setLastClickedGraphAlertId = (alertId) => {
@@ -155,13 +168,19 @@ export default class AlertsViewControls extends React.Component {
         selectedItem: status,
         updateData: this.updateStatus,
         namespace: 'status',
+        label: 'Status',
+        formatLabel: upperFirst,
       },
       {
         options: frameworkNames,
         selectedItem: framework.name,
         updateData: this.updateFramework,
         namespace: 'framework',
+        label: 'Framework',
         pinned: [allFrameworks, allSheriffedFrameworks],
+        // framework names are identifiers (talos, build_metrics...), only the
+        // "all ..." choices are labels
+        formatLabel: (name) => (name.startsWith('all ') ? upperFirst(name) : name),
         otherPinned: [platformMicrobench, telemetry],
       },
       {
@@ -169,12 +188,16 @@ export default class AlertsViewControls extends React.Component {
         selectedItem: bugResolution,
         updateData: this.updateBugResolution,
         namespace: 'bugResolution',
+        label: 'Bug resolution',
+        formatLabel: upperFirst,
       },
       {
         options: changeTypeOptions,
         selectedItem: changeType,
         updateData: this.updateChangeType,
         namespace: 'changeType',
+        label: 'Types',
+        formatLabel: upperFirst,
       },
     ];
 
@@ -184,13 +207,15 @@ export default class AlertsViewControls extends React.Component {
         selectedItems: severity,
         updateData: this.updateSeverity,
         namespace: 'severity',
+        label: 'Severities',
         defaultLabel: 'all severities',
+        formatLabel: upperFirst,
       },
     ];
 
     const alertCheckboxes = [
       {
-        text: 'Hide downstream / reassigned to / invalid / infra',
+        text: 'Hide downstream, reassigned, invalid & infra',
         state: hideDownstream,
         stateName: 'hideDownstream',
         disable: this.state.disableHideDownstream,
@@ -219,6 +244,18 @@ export default class AlertsViewControls extends React.Component {
           updateFilterText={this.updateFilterText}
           updateOnEnter={isListMode}
           dropdownCol
+          singleRow
+          filterInputLabel="Filter"
+          filterOptionsLabel="Options"
+          extraControlsLabel="Columns"
+          extraControls={
+            alertSummaries.length > 0 && (
+              <AlertColumnsDropdown
+                hiddenColumns={this.state.hiddenColumns}
+                setHiddenColumns={this.setHiddenColumns}
+              />
+            )
+          }
         />
         {pageNums
           ? hasMorePages() && (
@@ -247,6 +284,7 @@ export default class AlertsViewControls extends React.Component {
                 setLastClickedGraphAlertId={this.setLastClickedGraphAlertId}
                 user={user}
                 {...this.props}
+                hiddenColumns={this.state.hiddenColumns}
               />
             </div>
           ))}

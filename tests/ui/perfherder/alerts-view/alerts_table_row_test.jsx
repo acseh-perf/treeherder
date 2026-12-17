@@ -98,18 +98,32 @@ test('Duplicated suite and test name appears only once in Test column', async ()
   expect(alertTitle.textContent).toBe('duplicatedName ');
 });
 
-test(`Platform column contains alerts's platform`, async () => {
-  const { getByTestId, getByText } = alertTableRowTest({
+test(`Platform column shows the platform icon and name without hovering`, () => {
+  const { getByTestId } = alertTableRowTest({
     alert: testAlert,
     tags: false,
   });
   const { machine_platform: platform } = testAlert.series_signature;
-  const alertPlatform = await waitFor(() => getByTestId(`alert-platform-icon`));
-  fireEvent.mouseOver(alertPlatform);
-  const platformDisplayName = await waitFor(() =>
-    getByText(thPlatformMap[platform]),
+
+  expect(getByTestId('alert-platform-icon')).toBeInTheDocument();
+  expect(getByTestId('alert-platform-name')).toHaveTextContent(
+    thPlatformMap[platform],
   );
-  expect(platformDisplayName).toBeInTheDocument();
+});
+
+test('Platform column falls back to the raw platform for unmapped platforms', () => {
+  const alert = {
+    ...testAlert,
+    series_signature: {
+      ...testAlert.series_signature,
+      machine_platform: 'some-new-platform-aarch64',
+    },
+  };
+  const { getByTestId } = alertTableRowTest({ alert, tags: false });
+
+  expect(getByTestId('alert-platform-name')).toHaveTextContent(
+    'some-new-platform-aarch64',
+  );
 });
 
 test("Alert item with no tags or options displays 'No tags or options'", async () => {

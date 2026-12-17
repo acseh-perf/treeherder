@@ -2,7 +2,6 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import { Link } from 'react-router';
 import {
-  Dropdown,
   Container,
   Row,
   Col,
@@ -15,7 +14,6 @@ import { getJobsUrl, getPerfCompareBaseURL } from '../../helpers/url';
 import { toMercurialShortDateStr } from '../../helpers/display';
 import SimpleTooltip from '../../shared/SimpleTooltip';
 
-import Assignee from './Assignee';
 import TagsList from './TagsList';
 import AlertHeaderTitle from './AlertHeaderTitle';
 import { getStatus } from '../perf-helpers/helpers';
@@ -27,7 +25,6 @@ const AlertHeader = ({
   repoModel,
   issueTrackers = [],
   user,
-  updateAssignee,
   changeRevision,
   updateViewState,
 }) => {
@@ -101,13 +98,44 @@ const AlertHeader = ({
   const performanceTags = alertSummary.performance_tags || [];
   const alertSummaryDatetime = new Date(alertSummary.push_timestamp * 1000);
   const formattedSummaryRevision = alertSummary.revision.slice(0, 12);
+  const formattedPrevRevision = alertSummary.prev_push_revision.slice(0, 12);
   const created = new Date(alertSummary.created.slice(0, 19));
 
+  // hovering (or focusing) the To revision shows the whole range
+  const revisionChip = (
+    <SimpleTooltip
+      text={
+        <span
+          className="revision-chip"
+          // focusable so keyboard users can see the tooltip too
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: tooltip trigger
+          tabIndex={0}
+          aria-label={`Revision ${formattedSummaryRevision}, from ${formattedPrevRevision}`}
+          data-testid="push-revision"
+        >
+          {formattedSummaryRevision}
+        </span>
+      }
+      tooltipText={
+        <div className="text-start" data-testid="push-revision-range">
+          <div data-testid="prev-push-revision">
+            From: {formattedPrevRevision}
+          </div>
+          <div data-testid="to-push-revision">
+            To: {formattedSummaryRevision}
+          </div>
+        </div>
+      }
+    />
+  );
+
   return (
-    <Container>
+    <Container fluid className="flex-grow-1">
       <AlertHeaderTitle alertSummary={alertSummary} frameworks={frameworks} />
       <Row className="font-weight-normal gap-2">
-        <Col className="p-0 pe-1" xs="auto">
+        {/* fixed width so the revision after it is in the same spot in
+            every summary */}
+        <Col className="p-0 pe-1 alert-header-dates" xs="auto">
           <Row>
             <SimpleTooltip
               text={toMercurialShortDateStr(alertSummaryDatetime)}
@@ -121,69 +149,39 @@ const AlertHeader = ({
             />
           </Row>
         </Col>
-        {user.isStaff && (
-          <Col className="p-0" xs="auto">
-            <Button
-              variant="darker-secondary"
-              size="xs"
-              onClick={handleEditMode}
-              title="Click to edit revision"
-            >
-              Edit Revisions
-            </Button>
-          </Col>
-        )}
+        <Col className="p-0 align-self-center" xs="auto">
+          {revisionChip}
+        </Col>
         <Col className="p-0" xs="auto">
-          <Dropdown tag="span">
-            <Dropdown.Toggle
-              className="btn-xs"
-              variant="secondary"
-              data-testid="push-dropdown"
-            >
-              {formattedSummaryRevision}
-            </Dropdown.Toggle>
-            <Dropdown.Menu className="overflow-auto dropdown-menu-height">
-              <Dropdown.Item
-                tag="a"
-                className="text-dark"
-                href={getJobsUrl({
-                  repo: alertSummary.repository,
-                  fromchange: alertSummary.prev_push_revision,
-                  tochange: alertSummary.revision,
-                })}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Jobs
-              </Dropdown.Item>
-              <Dropdown.Item
-                tag="a"
-                className="text-dark"
-                href={repoModel.getPushLogRangeHref({
-                  fromchange: alertSummary.prev_push_revision,
-                  tochange: alertSummary.revision,
-                })}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Pushlog
-              </Dropdown.Item>
-              <Dropdown.Item
-                className="text-dark"
-                disabled
-                data-testid="prev-push-revision"
-              >
-                From: {`${alertSummary.prev_push_revision.slice(0, 12)}`}
-              </Dropdown.Item>
-              <Dropdown.Item
-                className="text-dark"
-                disabled
-                data-testid="to-push-revision"
-              >
-                To: {formattedSummaryRevision}
-              </Dropdown.Item>
-            </Dropdown.Menu>
-          </Dropdown>
+          <a
+            className="btn btn-secondary btn-xs"
+            href={getJobsUrl({
+              repo: alertSummary.repository,
+              fromchange: alertSummary.prev_push_revision,
+              tochange: alertSummary.revision,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Jobs for this revision range"
+            data-testid="push-jobs-link"
+          >
+            Jobs
+          </a>
+        </Col>
+        <Col className="p-0" xs="auto">
+          <a
+            className="btn btn-secondary btn-xs"
+            href={repoModel.getPushLogRangeHref({
+              fromchange: alertSummary.prev_push_revision,
+              tochange: alertSummary.revision,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            title="Pushlog for this revision range"
+            data-testid="push-pushlog-link"
+          >
+            Pushlog
+          </a>
         </Col>
         {bugNumber && (
           <Col className="p-0" xs="auto">
@@ -202,17 +200,22 @@ const AlertHeader = ({
             )}
           </Col>
         )}
-        <Col className="p-0" xs="auto">
-          <Assignee
-            assigneeUsername={alertSummary.assignee_username}
-            updateAssignee={updateAssignee}
-            user={user}
-          />
-        </Col>
+        {user.isStaff && (
+          <Col className="p-0" xs="auto">
+            <Button
+              variant="darker-secondary"
+              size="xs"
+              onClick={handleEditMode}
+              title="Click to edit revision"
+            >
+              Edit Revisions
+            </Button>
+          </Col>
+        )}
       </Row>
       <Row className="px-0 py-2">
         <a
-          className="p-0"
+          className="btn btn-secondary btn-xs w-auto"
           href={getPerfCompareBaseURL(
             alertSummary.repository,
             alertSummary.prev_push_revision,
@@ -222,13 +225,16 @@ const AlertHeader = ({
           )}
           target="_blank"
           rel="noopener noreferrer"
+          data-testid="perfcompare-link"
         >
           PerfCompare comparison
         </a>
         {(alertSummary.original_revision !== alertSummary.revision ||
           alertSummary.original_prev_push_revision !==
             alertSummary.prev_push_revision) && (
-          <span className="px-2">Revisions have been modified.</span>
+          <span className="px-2 w-auto align-self-center">
+            Revisions have been modified.
+          </span>
         )}
       </Row>
       {alertSummary.duplicated_summaries.length > 0 && (

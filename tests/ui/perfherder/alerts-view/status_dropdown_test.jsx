@@ -53,7 +53,7 @@ test("Summary with no tags shows 'Add tags'", async () => {
   const { getByText } = testStatusDropdown([]);
 
   // Open the status dropdown first
-  const statusDropdown = await waitFor(() => getByText('untriaged'));
+  const statusDropdown = await waitFor(() => getByText('Untriaged'));
   fireEvent.click(statusDropdown);
 
   // Wait for state update after clicking dropdown
@@ -67,7 +67,7 @@ test("Summary with tags shows 'Edit tags'", async () => {
   const { getByText } = testStatusDropdown(['harness']);
 
   // Open the status dropdown first
-  const statusDropdown = await waitFor(() => getByText('untriaged'));
+  const statusDropdown = await waitFor(() => getByText('Untriaged'));
   fireEvent.click(statusDropdown);
 
   // Wait for state update after clicking dropdown
@@ -81,7 +81,7 @@ test("Tags modal opens from 'Add tags'", async () => {
   const { getByText, getByTestId } = testStatusDropdown([]);
 
   // Open the status dropdown first
-  const statusDropdown = await waitFor(() => getByText('untriaged'));
+  const statusDropdown = await waitFor(() => getByText('Untriaged'));
   fireEvent.click(statusDropdown);
 
   // Wait for dropdown to open
@@ -100,7 +100,7 @@ test("Tags modal opens from 'Edit tags'", async () => {
   const { getByText, getByTestId } = testStatusDropdown(['harness']);
 
   // Open the status dropdown first
-  const statusDropdown = await waitFor(() => getByText('untriaged'));
+  const statusDropdown = await waitFor(() => getByText('Untriaged'));
   fireEvent.click(statusDropdown);
 
   // Wait for dropdown to open
@@ -122,7 +122,7 @@ test("'Request backout' is offered for a critical summary", async () => {
     severity: 'critical',
   });
 
-  fireEvent.click(await waitFor(() => getByText('untriaged')));
+  fireEvent.click(await waitFor(() => getByText('Untriaged')));
 
   await waitFor(() => {
     expect(getByText('Request backout')).toBeInTheDocument();
@@ -136,7 +136,7 @@ test("'Request backout' is not offered for a normal summary", async () => {
     severity: 'normal',
   });
 
-  fireEvent.click(await waitFor(() => getByText('untriaged')));
+  fireEvent.click(await waitFor(() => getByText('Untriaged')));
 
   await waitFor(() => {
     expect(getByText('File bug')).toBeInTheDocument();
@@ -420,7 +420,7 @@ test("'Request backout' is not offered for a summary with no severity", async ()
     severity: null,
   });
 
-  fireEvent.click(await waitFor(() => getByText('untriaged')));
+  fireEvent.click(await waitFor(() => getByText('Untriaged')));
 
   await waitFor(() => {
     expect(getByText('File bug')).toBeInTheDocument();

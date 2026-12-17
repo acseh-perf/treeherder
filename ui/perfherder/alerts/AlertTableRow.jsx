@@ -41,6 +41,7 @@ import {
 import { Perfdocs } from '../perf-helpers/perfdocs';
 
 import AlertTablePlatform from './AlertTablePlatform';
+import { isColumnVisible } from './alertTableColumns';
 import AlertTableTagsOptions from './AlertTableTagsOptions';
 import Magnitude from './Magnitude';
 import BadgeTooltip from './BadgeTooltip';
@@ -372,7 +373,9 @@ export default class AlertTableRow extends React.Component {
       alertSummary,
       lastClickedGraphAlertId,
       setLastClickedGraphAlertId,
+      hiddenColumns = [],
     } = this.props;
+    const showColumn = (key) => isColumnVisible(hiddenColumns, key);
     const { starred, checkboxSelected, icons } = this.state;
     const { repository, framework, revision } = alertSummary;
 
@@ -585,15 +588,16 @@ export default class AlertTableRow extends React.Component {
             </>
           )}
         </td>
-        <td className="table-width-lg">
-          <div className="information-container">
+        {showColumn('Platform') && (
+          <td className="alert-platform-column">
             <AlertTablePlatform
               platform={alert.series_signature.machine_platform}
             />
-          </div>
-        </td>
-        {alertSummary.framework === browsertimeId && (
-          <td className="table-width-md">
+          </td>
+        )}
+        {alertSummary.framework === browsertimeId &&
+          showColumn('DebuggingInformation') && (
+          <td className="table-width-md text-center">
             {showSideBySideLink ? (
               <span className="text-darker-info">
                 <a
@@ -617,66 +621,74 @@ export default class AlertTableRow extends React.Component {
             )}
           </td>
         )}
-        <td className="table-width-lg">
-          <div className="information-container">
-            {detectionMethods.length > 0 && (
+        {showColumn('NoiseProfile') && (
+          <td className="table-width-lg">
+            <div className="information-container">
+              {detectionMethods.length > 0 && (
+                <div className="option">
+                  <BadgeTooltip
+                    textClass="detail-hint"
+                    text={detectionMethods.join(', ')}
+                    tooltipText={
+                      detectionMethods.length > 1
+                        ? `Detected by: ${detectionMethods.join(
+                            ', ',
+                          )}. The values shown come from ${detectionMethods[0]}.`
+                        : `Detected by: ${detectionMethods[0]}`
+                    }
+                    testId={`alert ${alert.id} detection method`}
+                  />
+                </div>
+              )}
               <div className="option">
                 <BadgeTooltip
                   textClass="detail-hint"
-                  text={detectionMethods.join(', ')}
-                  tooltipText={
-                    detectionMethods.length > 1
-                      ? `Detected by: ${detectionMethods.join(
-                          ', ',
-                        )}. The values shown come from ${detectionMethods[0]}.`
-                      : `Detected by: ${detectionMethods[0]}`
-                  }
-                  testId={`alert ${alert.id} detection method`}
+                  text={noiseProfile}
+                  tooltipText={noiseProfileTooltip}
+                  autohide={false}
                 />
               </div>
-            )}
-            <div className="option">
-              <BadgeTooltip
-                textClass="detail-hint"
-                text={noiseProfile}
-                tooltipText={noiseProfileTooltip}
-                autohide={false}
-              />
-            </div>
-            {icons.length > 0 ? (
-              <div className="option" data-testid="flame-icons">
-                {icons}
-              </div>
-            ) : (
-              ''
-            )}
-          </div>
-        </td>
-        <td className="table-width-lg tags-and-options-td">
-          <AlertTableTagsOptions alertId={alert.id} items={items} />
-        </td>
-        <td className="table-width-md">
-          <Magnitude alert={alert} />
-        </td>
-        <td className="table-width-sm text-center">
-          <SimpleTooltip
-            text={
-              alert.manually_created ? (
-                <FontAwesomeIcon
-                  title="Alert created by a Sheriff"
-                  icon={faUser}
-                />
+              {icons.length > 0 ? (
+                <div className="option" data-testid="flame-icons">
+                  {icons}
+                </div>
               ) : (
-                <ConfidenceChevrons level={alert.confidence_level} />
-              )
-            }
-            tooltipText={
-              alert.manually_created
-                ? 'Alert created by a Sheriff'
-                : `${confidenceLevel} confidence: ${confidenceValue} (${confidenceMethod})`
-            }
-          />
-        </td>
+                ''
+              )}
+            </div>
+          </td>
+        )}
+        {showColumn('TagsOptions') && (
+          <td className="table-width-lg tags-and-options-td">
+            <AlertTableTagsOptions alertId={alert.id} items={items} />
+          </td>
+        )}
+        {showColumn('Magnitude') && (
+          <td className="table-width-md alert-magnitude-column">
+            <Magnitude alert={alert} />
+          </td>
+        )}
+        {showColumn('Confidence') && (
+          <td className="table-width-sm text-center">
+            <SimpleTooltip
+              text={
+                alert.manually_created ? (
+                  <FontAwesomeIcon
+                    title="Alert created by a Sheriff"
+                    icon={faUser}
+                  />
+                ) : (
+                  <ConfidenceChevrons level={alert.confidence_level} />
+                )
+              }
+              tooltipText={
+                alert.manually_created
+                  ? 'Alert created by a Sheriff'
+                  : `${confidenceLevel} confidence: ${confidenceValue} (${confidenceMethod})`
+              }
+            />
+          </td>
+        )}
       </tr>
     );
   }
@@ -696,4 +708,5 @@ AlertTableRow.propTypes = {
   selectedAlerts: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
   updateViewState: PropTypes.func.isRequired,
   modifyAlert: PropTypes.func,
+  hiddenColumns: PropTypes.arrayOf(PropTypes.string),
 };

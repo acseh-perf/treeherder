@@ -4,7 +4,6 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faClock } from '@fortawesome/free-regular-svg-icons';
 import { faCheck } from '@fortawesome/free-solid-svg-icons';
 
-import SimpleTooltip from '../../shared/SimpleTooltip';
 import { getStatus } from '../perf-helpers/helpers';
 import { countdownClasses } from '../perf-helpers/constants';
 import {
@@ -118,34 +117,28 @@ export default class AlertStatusCountdown extends React.Component {
       <React.Fragment>
         <div data-testid="status-countdown">
           {showCountdown && (
+            // the due date and time left are shown under the icon instead of
+            // in a hover tooltip
             <div className="due-date-container">
-              <div className="clock-container">
-                <SimpleTooltip
-                  text={
-                    <FontAwesomeIcon
-                      icon={showReady ? faCheck : faClock}
-                      className={countdownClass}
-                      data-testid="triage-clock-icon"
-                    />
-                  }
-                  tooltipText={
-                    <div data-testid="due-date-status">
-                      {showTriageCountdown && (
-                        <div className="countdown-section">
-                          <div className="fw-bold">Triage Due: {triageDueDate}</div>
-                          <div data-testid="time-left">Time left: {countdown.triage}</div>
-                        </div>
-                      )}
-                      {showBugCountdown && (
-                        <div className="countdown-section">
-                          <div className="fw-bold">Bug Due: {bugDueDate}</div>
-                          <div data-testid="time-left">Time left: {countdown.bug}</div>
-                        </div>
-                      )}
-                      {showReady && <h5>Ready for acknowledge</h5>}
-                    </div>
-                  }
-                />
+              <FontAwesomeIcon
+                icon={showReady ? faCheck : faClock}
+                className={countdownClass}
+                data-testid="triage-clock-icon"
+              />
+              <div className="due-date-status" data-testid="due-date-status">
+                {showTriageCountdown && (
+                  <div className="countdown-section">
+                    <div className="fw-bold">Triage Due: {triageDueDate}</div>
+                    <div data-testid="time-left">Time left: {countdown.triage}</div>
+                  </div>
+                )}
+                {showBugCountdown && (
+                  <div className="countdown-section">
+                    <div className="fw-bold">Bug Due: {bugDueDate}</div>
+                    <div data-testid="time-left">Time left: {countdown.bug}</div>
+                  </div>
+                )}
+                {showReady && <div className="fw-bold">Ready for acknowledge</div>}
               </div>
             </div>
           )}

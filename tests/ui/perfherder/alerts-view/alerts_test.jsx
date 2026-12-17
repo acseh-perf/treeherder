@@ -190,9 +190,9 @@ beforeAll(() => {
   fetchMock.mock(getApiUrl(endpoints.performanceTags), testPerformanceTags);
 });
 
-test('toggle buttons should filter alert summary and alerts by selected filter', async () => {
-  const { getByText, getByTestId } = alertsView();
-  const hideDownstream = getByText('Hide downstream / reassigned to / invalid / infra');
+test('the hide downstream switch filters alert summary and alerts', async () => {
+  const { getByText, getByTestId, getByLabelText } = alertsView();
+  const hideDownstream = getByText('Hide downstream, reassigned, invalid & infra');
 
   const alertSummary1 = await waitFor(() =>
     getByTestId(`alert summary ${testAlertSummaries[0].id.toString()} title`),
@@ -211,10 +211,15 @@ test('toggle buttons should filter alert summary and alerts by selected filter',
   expect(alert1).toBeInTheDocument();
   expect(alert2).toBeInTheDocument();
 
-  expect(hideDownstream).not.toHaveClass('active');
+  const hideDownstreamSwitch = getByLabelText(
+    'Hide downstream, reassigned, invalid & infra',
+  );
+  expect(hideDownstreamSwitch).toHaveAttribute('role', 'switch');
+  expect(hideDownstreamSwitch).not.toBeChecked();
 
-  // filter selected
+  // filter selected (clicking the switch's label works too)
   fireEvent.click(hideDownstream);
+  await waitFor(() => expect(hideDownstreamSwitch).toBeChecked());
 
   await waitFor(() => {
     expect(alertSummary1).toBeInTheDocument();
@@ -262,9 +267,9 @@ describe('alert filtering ignores repository and/or options', () => {
 test('selecting a change type from the change type dropdown sends change_type to the API', async () => {
   const { findByText, getAllByText } = alertsView();
 
-  fireEvent.click(await findByText('all types'));
+  fireEvent.click(await findByText('All types'));
   const regressionOption = await waitFor(() => {
-    const option = getAllByText('regression').find((element) =>
+    const option = getAllByText('Regression').find((element) =>
       element.closest('.dropdown-item'),
     );
     expect(option).toBeDefined();
@@ -283,7 +288,7 @@ test('changeType in the URL initialises the change type dropdown and is sent to 
   fetchMock.resetHistory();
   const { findByText } = alertsView('?changeType=improvement');
 
-  await findByText('improvement');
+  await findByText('Improvement');
   await waitFor(() =>
     expect(
       fetchMock.calls().some(([url]) => url.includes('change_type=improvement')),
@@ -295,7 +300,7 @@ test('an unknown changeType in the URL falls back to all types', async () => {
   fetchMock.resetHistory();
   const { findByText } = alertsView('?changeType=bogus');
 
-  await findByText('all types');
+  await findByText('All types');
   await waitFor(() =>
     expect(
       fetchMock.calls().some(([url]) => url.includes(endpoints.alertSummary)),
@@ -309,9 +314,9 @@ test('an unknown changeType in the URL falls back to all types', async () => {
 test('selecting a severity from the severity dropdown sends severity to the API', async () => {
   const { findByText, getAllByText } = alertsView();
 
-  fireEvent.click(await findByText('all severities'));
+  fireEvent.click(await findByText('All severities'));
   const criticalOption = await waitFor(() => {
-    const option = getAllByText('critical').find((element) =>
+    const option = getAllByText('Critical').find((element) =>
       element.closest('.dropdown-item'),
     );
     expect(option).toBeDefined();
@@ -330,7 +335,7 @@ test('severity in the URL initialises the severity dropdown and is sent to the A
   fetchMock.resetHistory();
   const { findByText } = alertsView('?severity=critical');
 
-  await findByText('critical');
+  await findByText('Critical');
   await waitFor(() =>
     expect(
       fetchMock.calls().some(([url]) => url.includes('severity=critical')),
@@ -342,7 +347,7 @@ test('an unknown severity in the URL is ignored', async () => {
   fetchMock.resetHistory();
   const { findByText } = alertsView('?severity=bogus');
 
-  await findByText('all severities');
+  await findByText('All severities');
   await waitFor(() =>
     expect(
       fetchMock.calls().some(([url]) => url.includes(endpoints.alertSummary)),
@@ -1299,33 +1304,61 @@ test('Copy to clipboard button changes from clipboard icon to check icon on clic
   );
 });
 
-test('Prev push revision is displayed in dropdown', async () => {
+test('Hovering the revision shows the From and To revisions', async () => {
   const { getAllByTestId } = alertsViewControls();
-  const prevPushRevision = testAlertSummaries[0].prev_push_revision.slice(
-    0,
-    12,
-  );
+  const summary = testAlertSummaries[0];
 
-  const pushDropdown = await waitFor(() => getAllByTestId('push-dropdown'));
+  const revision = await waitFor(() => getAllByTestId('push-revision'));
+  expect(revision[0]).toHaveTextContent(summary.revision.slice(0, 12));
 
-  fireEvent.click(pushDropdown[0]);
+  fireEvent.mouseOver(revision[0]);
 
   await waitFor(() => {
-    const prevPush = getAllByTestId('prev-push-revision');
-    expect(prevPush[0]).toHaveTextContent(prevPushRevision);
+    expect(getAllByTestId('prev-push-revision')[0]).toHaveTextContent(
+      `From: ${summary.prev_push_revision.slice(0, 12)}`,
+    );
+    expect(getAllByTestId('to-push-revision')[0]).toHaveTextContent(
+      `To: ${summary.revision.slice(0, 12)}`,
+    );
   });
 });
 
-test('Current push revision is displayed in dropdown', async () => {
+test('Jobs and Pushlog are always-visible links for the revision range', async () => {
   const { getAllByTestId } = alertsViewControls();
-  const pushRevision = testAlertSummaries[0].revision.slice(0, 12);
+  const summary = testAlertSummaries[0];
 
-  const pushDropdown = await waitFor(() => getAllByTestId('push-dropdown'));
+  const jobs = await waitFor(() => getAllByTestId('push-jobs-link')[0]);
+  const pushlog = getAllByTestId('push-pushlog-link')[0];
 
-  fireEvent.click(pushDropdown[0]);
+  expect(jobs).toHaveTextContent('Jobs');
+  expect(jobs.getAttribute('href')).toContain(`repo=${summary.repository}`);
+  expect(jobs.getAttribute('href')).toContain(
+    `fromchange=${summary.prev_push_revision}`,
+  );
+  expect(jobs.getAttribute('href')).toContain(`tochange=${summary.revision}`);
+  expect(jobs).toHaveAttribute('target', '_blank');
 
-  await waitFor(() => {
-    const toPush = getAllByTestId('to-push-revision');
-    expect(toPush[0]).toHaveTextContent(pushRevision);
-  });
+  expect(pushlog).toHaveTextContent('Pushlog');
+  expect(pushlog.getAttribute('href')).toContain(summary.prev_push_revision);
+  expect(pushlog.getAttribute('href')).toContain(summary.revision);
+  expect(pushlog).toHaveAttribute('target', '_blank');
+});
+
+test('summary header: revision comes right before Jobs, assignee sits next to the status', async () => {
+  const { getAllByTestId, getByTestId } = alertsViewControls();
+  const summary = testAlertSummaries[0];
+
+  const revision = (await waitFor(() => getAllByTestId('push-revision')))[0];
+  const jobs = getAllByTestId('push-jobs-link')[0];
+  // the revision's column is immediately followed by the Jobs column
+  expect(revision.closest('.col-auto').nextElementSibling).toContainElement(jobs);
+
+  const assignee = getByTestId(`alert summary ${summary.id} assignee`);
+  expect(assignee).toHaveTextContent('Assignee:');
+  // not in the buttons row with Jobs/Pushlog anymore...
+  expect(jobs.closest('.row').contains(assignee)).toBe(false);
+  // ...but in the same column as the status dropdown
+  expect(
+    assignee.parentElement.querySelector('.status-drop-down-container'),
+  ).not.toBeNull();
 });

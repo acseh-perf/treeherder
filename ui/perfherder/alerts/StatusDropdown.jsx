@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import upperFirst from 'lodash/upperFirst';
 import { Dropdown, Col, Form } from 'react-bootstrap';
 import template from 'lodash/template';
 import templateSettings from 'lodash/templateSettings';
@@ -673,7 +674,7 @@ export default class StatusDropdown extends React.Component {
         />
         <Dropdown as="span" className="status-drop-down-container">
           <Dropdown.Toggle className="btn-xs" variant="secondary">
-            {getStatus(alertSummary.status)}
+            {upperFirst(getStatus(alertSummary.status))}
           </Dropdown.Toggle>
           <Dropdown.Menu className="overflow-auto dropdown-menu-height">
             {COPY_OPTIONS.map(({ label, isReply }) => (

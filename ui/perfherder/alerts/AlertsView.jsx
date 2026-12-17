@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation } from 'react-router';
-import { Alert, Container } from 'react-bootstrap';
+import { Alert, Badge, Button, Container } from 'react-bootstrap';
 import cloneDeep from 'lodash/cloneDeep';
 
 import useValidation from '../useValidation';
@@ -35,8 +35,16 @@ import ErrorBoundary from '../../shared/ErrorBoundary';
 import LoadingSpinner from '../../shared/LoadingSpinner';
 
 import AlertsViewControls from './AlertsViewControls';
+import {
+  getTotalPages,
+  hasMoreAlertPages,
+  mergeAlertSummaries,
+} from './alertSummaryList';
 
 const alertsRequiredParams = new Set([]);
+// Prototype switch: true = load the next page on scroll (numbered pager hidden),
+// false = the original numbered pager.
+const INFINITE_SCROLL = true;
 
 function AlertsView({
   frameworks,
@@ -144,6 +152,8 @@ function AlertsView({
   const [issueTrackers, setIssueTrackers] = useState([]);
   const [notSupportedAlertFilters, setNotSupportedAlertFilters] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [optionCollectionMap, setOptionCollectionMap] = useState(null);
   const [count, setCount] = useState(0);
   const [id, setId] = useState(initialParams.id);
@@ -164,6 +174,13 @@ function AlertsView({
   countRef.current = count;
   const errorMessagesRef = useRef(errorMessages);
   errorMessagesRef.current = errorMessages;
+  // Used to ignore responses from superseded list requests (e.g. a filter
+  // changed while the next page was still loading).
+  const listRequestIdRef = useRef(0);
+  const loadingMoreRef = useRef(false);
+  const sentinelRef = useRef(null);
+  const alertSummariesRef = useRef(alertSummaries);
+  alertSummariesRef.current = alertSummaries;
 
   const isListMode = useCallback(() => {
     return Boolean(!idRef.current);
@@ -214,7 +231,21 @@ function AlertsView({
 
   const fetchAlertSummaries = useCallback(
     async (alertId = idRef.current, update = false, pg = pageRef.current) => {
-      setLoading(!update);
+      // loading the next page of the list: append instead of replacing
+      // (an initial load of page N from the URL has nothing to append to)
+      const append =
+        INFINITE_SCROLL &&
+        !update &&
+        !alertId &&
+        pg > 1 &&
+        alertSummariesRef.current.length > 0;
+      const requestId = update ? null : ++listRequestIdRef.current;
+      const isStale = () =>
+        requestId !== null && requestId !== listRequestIdRef.current;
+
+      setLoading(!update && !append);
+      setLoadingMore(append);
+      loadingMoreRef.current = append;
       setErrorMessages([]);
 
       const currentFilters = filtersRef.current;
@@ -234,7 +265,9 @@ function AlertsView({
         severity,
       } = currentFilters;
 
-      setPage(pg);
+      if (!append) {
+        setPage(pg);
+      }
       const updates = {};
       const params = composeParams(alertId, pg, framework, status);
       const listMode = !alertId;
@@ -303,8 +336,20 @@ function AlertsView({
         'alertSummaries',
         currentErrorMessages,
       );
-      
-      if(data.failureStatus === 404 && !update && !alertId && pg > 1) {
+
+      if (isStale()) {
+        return;
+      }
+
+      if (append && data.failureStatus === 404) {
+        // ran past the last page: nothing more to load, keep what we have
+        setHasMore(false);
+        setLoadingMore(false);
+        loadingMoreRef.current = false;
+        return;
+      }
+
+      if (data.failureStatus === 404 && !update && !alertId && pg > 1) {
         const currentParams = parseQueryParams(window.location.search);
         currentParams.page = 1
         const newSearch = createQueryParams(currentParams);
@@ -317,7 +362,7 @@ function AlertsView({
 
       if (response.alertSummaries) {
         const summary = response.alertSummaries;
-        const nextCount = Math.ceil(summary.count / 10);
+        const nextCount = getTotalPages(summary.count);
 
         if (update) {
           if (summary.results.length !== 0) {
@@ -337,17 +382,30 @@ function AlertsView({
             });
           }
         } else {
-          setAlertSummaries(summary.results);
+          setAlertSummaries((previousSummaries) =>
+            mergeAlertSummaries(previousSummaries, summary.results, pg),
+          );
           setCount(nextCount);
+          setHasMore(!alertId && hasMoreAlertPages(pg, summary.count));
+          if (append) {
+            setPage(pg);
+            pageRef.current = pg;
+          }
         }
       } else if (response.errorMessages) {
           setErrorMessages(response.errorMessages);
+          if (append) {
+            // stop auto-loading so a failing request isn't retried in a loop
+            setHasMore(false);
+          }
       }
 
       if (updates.errorMessages) {
         setErrorMessages(updates.errorMessages);
       }
       setLoading(false);
+      setLoadingMore(false);
+      loadingMoreRef.current = false;
     },
     [composeParams, user],
   );
@@ -421,6 +479,42 @@ function AlertsView({
   useEffect(() => {
     setTotalPages(generatePages(count));
   }, [count]);
+
+  const loadMore = useCallback(() => {
+    // while the list is being (re)loaded from page 1, appending would make that
+    // request look superseded and its response would be dropped
+    if (loading || loadingMoreRef.current || idRef.current) {
+      return;
+    }
+    fetchAlertSummaries(undefined, false, pageRef.current + 1);
+  }, [fetchAlertSummaries, loading]);
+
+  // Load the next page when the sentinel below the list gets close to the
+  // viewport. The observer is re-created after every load so that a sentinel
+  // that is still visible (short page, tall window) triggers another load.
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (
+      !INFINITE_SCROLL ||
+      !sentinel ||
+      !hasMore ||
+      loading ||
+      loadingMore ||
+      typeof IntersectionObserver === 'undefined'
+    ) {
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          loadMore();
+        }
+      },
+      { rootMargin: '400px 0px' },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, loading, loadingMore, alertSummaries.length, loadMore]);
 
   // componentDidMount
   useEffect(() => {
@@ -531,13 +625,22 @@ function AlertsView({
         <AlertsViewControls
           isListMode={isListMode()}
           filters={filters}
-          pageNums={pageNums}
+          pageNums={INFINITE_SCROLL ? [] : pageNums}
           alertSummaries={alertSummaries}
           frameworkOptions={extendedOptions}
           issueTrackers={issueTrackers}
           optionCollectionMap={optionCollectionMap}
           fetchAlertSummaries={(alertId, update = true, pg) =>
-            fetchAlertSummaries(alertId, update, pg)
+            // a plain refresh of the list (no page given) starts over at page 1,
+            // because refetching only the last loaded page would leave stale
+            // summaries from the earlier pages on screen
+            fetchAlertSummaries(
+              alertId,
+              update,
+              INFINITE_SCROLL && !update && !alertId && pg === undefined
+                ? 1
+                : pg,
+            )
           }
           updateViewState={(state) => {
             if (state.alertSummaries !== undefined)
@@ -556,6 +659,37 @@ function AlertsView({
           performanceTags={performanceTags}
           {...otherProps}
         />
+          {INFINITE_SCROLL && isListMode() && hasMore && !loading && (
+            <div
+              ref={sentinelRef}
+              className="d-flex justify-content-center my-3"
+              data-testid="alerts-load-more-sentinel"
+            >
+              {loadingMore ? (
+                <LoadingSpinner />
+              ) : (
+                <Button variant="outline-secondary" onClick={loadMore}>
+                  Load more
+                </Button>
+              )}
+            </div>
+          )}
+          {INFINITE_SCROLL &&
+            isListMode() &&
+            alertSummaries.length > 0 &&
+            count > 1 && (
+              <div
+                className="sticky-bottom d-flex justify-content-center pb-2"
+                style={{ pointerEvents: 'none' }}
+                data-testid="alerts-page-counter"
+              >
+                <Badge bg="secondary" className="fs-6 fw-normal shadow">
+                  Page {page} of {count}
+                  {' · '}
+                  {alertSummaries.length} summaries loaded
+                </Badge>
+              </div>
+            )}
           {!loading && alertSummaries.length === 0 && (
             <p className="lead text-center">No alerts to show</p>
           )}

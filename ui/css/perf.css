@@ -372,7 +372,9 @@ th {
 }
 
 .alert-summary-header-element {
-  flex: none;
+  /* take the space left over by the status/due date column on the right */
+  flex: 1 1 0%;
+  min-width: 0;
   padding: 8px;
 }
 
@@ -648,8 +650,98 @@ li.pagination-active.active > button {
   border-radius: 3px;
 }
 
+/* the revision hash in the alert summary header: not a button, it only
+   shows the From/To range on hover */
+.revision-chip {
+  cursor: default;
+  font-family: monospace;
+  font-size: 1.25rem;
+  font-weight: bold;
+  color: #0b3d91;
+  border: 2px solid #0b3d91;
+  border-radius: 0.375rem;
+  background-color: #fff;
+  padding: 0.1rem 0.6rem;
+  white-space: nowrap;
+}
+
+.revision-chip:focus-visible {
+  outline: 2px solid #0b3d91;
+  outline-offset: 2px;
+}
+
+/* the global a:visited rule (purple) would otherwise win over the button
+   text colour once a link (Jobs, Pushlog, PerfCompare) has been visited */
+.alert-summary-header-element a.btn,
+.alert-summary-header-element a.btn:visited,
+.alert-summary-header-element a.btn:hover {
+  color: #fff;
+}
+
+/* alert summary header */
+.alert-header-dates {
+  min-width: 11rem;
+}
+
+.alert-header-assignee {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.alert-header-caption {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #495057;
+}
+
+.filter-control-label {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #495057;
+  margin-bottom: 0.2rem;
+  white-space: nowrap;
+}
+
+/* same height as the buttons next to them so everything lines up */
+.filter-control-switches {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 38px;
+  white-space: nowrap;
+}
+
+.filter-control-switches .form-check {
+  margin-bottom: 0;
+}
+
+.filter-control-switches .form-check-label {
+  font-weight: normal;
+}
+
+.filter-controls-input {
+  flex: 1 1 150px;
+  min-width: 150px;
+  max-width: 280px;
+}
+
 .due-date-container {
-  width: 50px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+  text-align: center;
+}
+
+.due-date-container .due-date-status {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #333;
 }
 
 .due-date-container .due-date-ok {
@@ -669,15 +761,11 @@ li.pagination-active.active > button {
 }
 
 .status-drop-down-container {
+  /* status button on top, due date countdown underneath; flush right so
+     the buttons line up from one summary to the next */
   display: flex;
-  justify-content: center;
-  align-items: flex-start;
-  flex-direction: row-reverse;
-}
-
-.clock-container {
-  margin-top: 5px;
-  margin-left: 23px;
+  flex-direction: column;
+  align-items: flex-end;
 }
 
 .tests-table .rt-tr-group {
@@ -694,6 +782,53 @@ li.pagination-active.active > button {
 
 .alert-title-container {
   width: 250px;
+}
+
+/* Alerts table column sizing. Only the data columns have fixed widths by
+   default, so when some are hidden the Test column used to soak up all the
+   freed space and push the rest against the right edge. Give Test a share of
+   the width and keep the star column tight so the remaining data columns
+   spread out instead. */
+.alert-table .alert-select-column,
+.alert-table .alert-star-column {
+  width: 1%;
+}
+
+/* the magnitude block lays out in halves; keep it compact in wide cells */
+.alert-table .alert-magnitude-column > div {
+  max-width: 280px;
+  margin: 0 auto;
+}
+
+.alert-table .alert-test-column {
+  width: 30%;
+}
+
+.alert-table .alert-platform-column {
+  width: 170px;
+}
+
+/* center data column headings over their (centered) contents */
+.alert-table th.alert-data-column {
+  text-align: center;
+}
+
+.alert-table th.alert-data-column > .d-flex {
+  justify-content: center;
+}
+
+.alert-platform {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.alert-platform-name {
+  font-size: 0.8rem;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 
 .alert-title-container .alert-title {
